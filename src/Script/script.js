@@ -164,8 +164,14 @@
       ta.style.opacity = '0';
       document.body.appendChild(ta);
       ta.select();
-      try { document.execCommand('copy'); document.body.removeChild(ta); return true; }
-      catch (err) { document.body.removeChild(ta); return false; }
+      try {
+        const copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return copied;
+      } catch (err) {
+        document.body.removeChild(ta);
+        return false;
+      }
     }
   }
 
@@ -280,13 +286,14 @@
             if (pattern[j] === '\\') j += 2;
             else j++;
           }
-          const content = pattern.slice(i, j + 1);
-          const isNegated = content === '^';
+          const isNegated = pattern[i + 1] === '^';
+          const classContent = pattern.slice(i + (isNegated ? 2 : 1), j < pattern.length ? j : pattern.length);
+          const content = pattern.slice(i, j < pattern.length ? j + 1 : j);
           tokens.push({
             token: content,
             desc: isNegated
-              ? `Any character NOT in "${content.slice(2, -1)}"`
-              : `Any character in "${content.slice(1, -1)}"`,
+              ? `Any character NOT in "${classContent}"`
+              : `Any character in "${classContent}"`,
           });
           i = j + 1;
           continue;
@@ -450,7 +457,7 @@
     { name: 'ZIP Code (US)', pattern: '\\b\\d{5}(?:-\\d{4})?\\b', flags: 'g', desc: '5-digit or ZIP+4' },
     { name: 'Date (ISO)', pattern: '\\b\\d{4}-\\d{2}-\\d{2}\\b', flags: 'g', desc: 'YYYY-MM-DD' },
     { name: 'Date (US)', pattern: '\\b\\d{1,2}\\/\\d{1,2}\\/\\d{2,4}\\b', flags: 'g', desc: 'MM/DD/YYYY' },
-    { name: 'Time (24h)', pattern: '\\b(?\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?\\b', flags: 'g', desc: 'HH:MM or HH:MM:SS' },
+    { name: 'Time (24h)', pattern: '\\b(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d)?\\b', flags: 'g', desc: 'HH:MM or HH:MM:SS (00:00–23:59)' },
     { name: 'UUID', pattern: '[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}', flags: 'gi', desc: 'UUID v1-v5' },
     { name: 'HTML Tags', pattern: '<\\/?[a-z][\\s\\S]*?>', flags: 'gi', desc: 'Any HTML tag (open or close)' },
     { name: 'Hashtag', pattern: '#[A-Za-z0-9_]+', flags: 'g', desc: 'Social media hashtag' },
@@ -513,7 +520,7 @@
     save() { Storage.set(Storage.KEYS.HISTORY, state.history.slice(0, 20)); },
     add(pattern, flags) {
       if (!pattern) return;
-      state.history = state.history.filter(h => h.pattern !== pattern);
+      state.history = state.history.filter(h => h.pattern !== pattern || h.flags !== flags);
       state.history.unshift({ pattern, flags, ts: getTimestamp() });
       state.history = state.history.slice(0, 20);
       this.save();
@@ -558,7 +565,7 @@
     save() { Storage.set(Storage.KEYS.FAVORITES, state.favorites.slice(0, 100)); },
     toggle(pattern, flags) {
       if (!pattern) { Toast.warning('Nothing to favorite'); return; }
-      const idx = state.favorites.findIndex(f => f.pattern === pattern);
+      const idx = state.favorites.findIndex(f => f.pattern === pattern && f.flags === flags);
       if (idx >= 0) {
         state.favorites.splice(idx, 1);
         Toast.info('Removed from favorites');
@@ -625,18 +632,18 @@
 
   function renderLibrary(filter = '') {
     const q = filter.toLowerCase().trim();
-    const items = LIBRARY.filter(it =>
-      !q || it.name.toLowerCase().includes(q) || it.desc.toLowerCase().includes(q) || it.pattern.toLowerCase().includes(q)
+    const items = LIBRARY.map((item, index) => ({ item, index })).filter(({ item }) =>
+      !q || item.name.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q) || item.pattern.toLowerCase().includes(q)
     );
     if (items.length === 0) {
       dom.panelLibrary.innerHTML = `<div class="empty-state"><p>No matches for "${escapeHtml(q)}"</p></div>`;
       return;
     }
-    dom.panelLibrary.innerHTML = items.map((it, i) => `
-      <div class="lib-item" data-lib-idx="${i}">
-        <div class="lib-name">${escapeHtml(it.name)}</div>
-        <span class="lib-pattern">/${escapeHtml(it.pattern)}/${escapeHtml(it.flags)}</span>
-        <div class="lib-desc">${escapeHtml(it.desc)}</div>
+    dom.panelLibrary.innerHTML = items.map(({ item, index }) => `
+      <div class="lib-item" data-lib-idx="${index}">
+        <div class="lib-name">${escapeHtml(item.name)}</div>
+        <span class="lib-pattern">/${escapeHtml(item.pattern)}/${escapeHtml(item.flags)}</span>
+        <div class="lib-desc">${escapeHtml(item.desc)}</div>
       </div>
     `).join('');
   }
@@ -657,6 +664,7 @@
       RegexWorker.cancel('replace', 'Invalid pattern.');
       state.matches = [];
       state.matchesTruncated = false;
+      state.lastResult = null;
       showError(compiled.error);
       setStatus('error', 'Invalid regex');
       clearResults();
@@ -668,6 +676,7 @@
     }
 
     if (!state.pattern) {
+      state.lastResult = null;
       RegexWorker.cancel('evaluate', 'Pattern cleared.');
       RegexWorker.cancel('replace', 'Pattern cleared.');
       state.matches = [];
@@ -701,13 +710,14 @@
       renderHighlight();
       renderMatchInfo();
       renderExplanation();
-      renderReplace(result.replaceResult, true);
+      renderReplace(result.replaceResult, true, result.replaceError);
       renderSplit(state.text, compiled.regex, result.segments || [], result.segmentsTruncated);
       debouncedHistory();
     } catch (error) {
       if (runId !== state.evaluationId || error.code === 'CANCELLED') return;
       state.matches = [];
       state.matchesTruncated = false;
+      state.lastResult = null;
       dom.stopRegexButton.disabled = true;
       showError(error && error.message ? error.message : 'Regex evaluation failed.');
       setStatus('error', error && error.code === 'REGEX_TIMEOUT' ? 'Stopped (timeout)' : 'Evaluation error');
@@ -718,10 +728,11 @@
     }
   }
 
-  let lastSavedPattern = '';
+  let lastSavedSignature = '';
   const debouncedHistory = debounce(() => {
-    if (state.pattern && state.pattern !== lastSavedPattern) {
-      lastSavedPattern = state.pattern;
+    const signature = JSON.stringify([state.pattern, state.flags]);
+    if (state.pattern && signature !== lastSavedSignature) {
+      lastSavedSignature = signature;
       History.add(state.pattern, state.flags);
     }
   }, 800);
@@ -800,11 +811,17 @@
     dom.explanation.innerHTML = Explainer.render(state.pattern);
   }
 
-  async function renderReplace(precomputedResult, isPrecomputed) {
+  async function renderReplace(precomputedResult, isPrecomputed, precomputedError) {
     const pattern = state.pattern, flags = state.flags, text = state.text;
     const replacement = dom.replaceInput.value;
     if (!pattern) {
+      state.lastResult = null;
       dom.replacePreview.innerHTML = '<span class="placeholder">Replacement preview will appear here.</span>';
+      return;
+    }
+    if (isPrecomputed && precomputedError) {
+      state.lastResult = null;
+      dom.replacePreview.textContent = precomputedError;
       return;
     }
     let result = precomputedResult;
@@ -817,7 +834,10 @@
         if (pattern !== state.pattern || flags !== state.flags || text !== state.text || replacement !== dom.replaceInput.value) return;
         result = response.replaceResult;
       } catch (error) {
-        if (error.code !== 'CANCELLED') dom.replacePreview.textContent = error.message || 'Replacement preview failed.';
+        if (error.code !== 'CANCELLED') {
+          state.lastResult = null;
+          dom.replacePreview.textContent = error.message || 'Replacement preview failed.';
+        }
         return;
       }
     }
@@ -830,6 +850,8 @@
     state.lastResult = result;
   }
 
+  const MAX_RENDERED_SPLIT_SEGMENTS = 500;
+
   function renderSplit(text, regex, suppliedSegments, segmentsTruncated) {
     if (!regex) {
       dom.splitResult.innerHTML = '<div class="placeholder">Enter a pattern to split text.</div>';
@@ -839,11 +861,18 @@
     const segments = Array.isArray(suppliedSegments) ? suppliedSegments : [];
     dom.splitCount.textContent = formatNumber(segments.length) +
       (segments.length !== 1 ? ' segments' : ' segment') + (segmentsTruncated ? ' (truncated)' : '');
-    dom.splitResult.innerHTML = segments.map((segment, i) =>
+    const visibleSegments = segments.slice(0, MAX_RENDERED_SPLIT_SEGMENTS);
+    const renderNotice = segmentsTruncated
+      ? '<div class="empty-state" style="padding:12px"><p>Split output limited to the first 50,000 segments.</p></div>'
+      : segments.length > visibleSegments.length
+        ? '<div class="empty-state" style="padding:12px"><p>Showing the first ' + formatNumber(visibleSegments.length) +
+          ' of ' + formatNumber(segments.length) + ' segments to keep the interface responsive.</p></div>'
+        : '';
+    dom.splitResult.innerHTML = visibleSegments.map((segment, i) =>
       '<div class="split-segment ' + (segment === '' ? 'empty' : '') + '">' +
       '<span class="seg-idx">#' + (i + 1) + '</span>' +
       (segment === '' ? '(empty)' : escapeHtml(truncate(segment, 100))) + '</div>'
-    ).join('') + (segmentsTruncated ? '<div class="empty-state" style="padding:12px"><p>Split output limited to the first 50,000 segments.</p></div>' : '');
+    ).join('') + renderNotice;
   }
 
   function updateTextMeta() {
@@ -906,6 +935,13 @@
     dom.flagsInput.value = f;
   }
 
+  function inputsStillMatch(pattern, flags, text, replacement) {
+    return dom.regexInput.value === pattern &&
+      dom.flagsInput.value === flags &&
+      dom.testString.value === text &&
+      dom.replaceInput.value === replacement;
+  }
+
   /* =====================================================
      15. ACTION HANDLERS
      ===================================================== */
@@ -933,9 +969,8 @@
     },
 
     async copyResult() {
-      const text = state.lastResult || '';
-      if (!text) { Toast.warning('No result to copy'); return; }
-      if (await copyToClipboard(text)) Toast.success('Result copied');
+      if (typeof state.lastResult !== 'string') { Toast.warning('No result to copy'); return; }
+      if (await copyToClipboard(state.lastResult)) Toast.success('Result copied');
       else Toast.error('Failed to copy');
     },
 
@@ -982,14 +1017,16 @@
     },
 
     async replaceFirst() {
-      if (!state.pattern) { Toast.warning('Enter a regex first'); return; }
-      const compiled = RegexEngine.compile(state.pattern, state.flags);
+      const pattern = dom.regexInput.value, flags = dom.flagsInput.value;
+      const text = dom.testString.value, replacement = dom.replaceInput.value;
+      if (!pattern) { Toast.warning('Enter a regex first'); return; }
+      const compiled = RegexEngine.compile(pattern, flags);
       if (compiled.error) { Toast.error(compiled.error); return; }
       try {
         const response = await RegexWorker.run({
-          op: 'replace', pattern: state.pattern, flags: state.flags, text: state.text,
-          replacement: dom.replaceInput.value, all: false
+          op: 'replace', pattern, flags, text, replacement, all: false
         }, { channel: 'action-replace-first', timeoutMs: 2500 });
+        if (!inputsStillMatch(pattern, flags, text, replacement)) return;
         state.lastResult = response.replaceResult;
         dom.replacePreview.innerHTML = escapeHtml(response.replaceResult) || '<em style="color:var(--text-dim)">(empty)</em>';
         Toast.info('First occurrence replaced in preview');
@@ -997,14 +1034,16 @@
     },
 
     async replaceAll() {
-      if (!state.pattern) { Toast.warning('Enter a regex first'); return; }
-      const compiled = RegexEngine.compile(state.pattern, state.flags);
+      const pattern = dom.regexInput.value, flags = dom.flagsInput.value;
+      const text = dom.testString.value, replacement = dom.replaceInput.value;
+      if (!pattern) { Toast.warning('Enter a regex first'); return; }
+      const compiled = RegexEngine.compile(pattern, flags);
       if (compiled.error) { Toast.error(compiled.error); return; }
       try {
         const response = await RegexWorker.run({
-          op: 'replace', pattern: state.pattern, flags: state.flags, text: state.text,
-          replacement: dom.replaceInput.value, all: true
+          op: 'replace', pattern, flags, text, replacement, all: true
         }, { channel: 'action-replace-all', timeoutMs: 2500 });
+        if (!inputsStillMatch(pattern, flags, text, replacement)) return;
         state.lastResult = response.replaceResult;
         dom.replacePreview.innerHTML = escapeHtml(response.replaceResult) || '<em style="color:var(--text-dim)">(empty)</em>';
         Toast.success('Preview updated');
@@ -1012,14 +1051,16 @@
     },
 
     async applyReplace() {
-      if (!state.pattern) { Toast.warning('Enter a regex first'); return; }
-      const compiled = RegexEngine.compile(state.pattern, state.flags);
+      const pattern = dom.regexInput.value, flags = dom.flagsInput.value;
+      const text = dom.testString.value, replacement = dom.replaceInput.value;
+      if (!pattern) { Toast.warning('Enter a regex first'); return; }
+      const compiled = RegexEngine.compile(pattern, flags);
       if (compiled.error) { Toast.error(compiled.error); return; }
       try {
         const response = await RegexWorker.run({
-          op: 'replace', pattern: state.pattern, flags: state.flags, text: state.text,
-          replacement: dom.replaceInput.value, all: true
+          op: 'replace', pattern, flags, text, replacement, all: true
         }, { channel: 'action-apply-replace', timeoutMs: 2500 });
+        if (!inputsStillMatch(pattern, flags, text, replacement)) return;
         dom.testString.value = response.replaceResult;
         await update();
         Toast.success('Replacement applied to text');
@@ -1030,6 +1071,7 @@
       state.evaluationId++;
       RegexWorker.cancel('evaluate', 'Stopped by user.');
       RegexWorker.cancel('replace', 'Stopped by user.');
+      state.lastResult = null;
       dom.stopRegexButton.disabled = true;
       state.matches = [];
       state.matchesTruncated = false;
@@ -1039,7 +1081,8 @@
     },
 
     clearAll() {
-      if (!state.pattern && !state.text && !dom.replaceInput.value) {
+      if (dom.regexInput.value === '' && dom.testString.value === '' &&
+          dom.replaceInput.value === '' && dom.flagsInput.value === 'g') {
         Toast.info('Already empty');
         return;
       }
@@ -1047,6 +1090,7 @@
       dom.flagsInput.value = 'g';
       dom.testString.value = '';
       dom.replaceInput.value = '';
+      state.lastResult = null;
       dom.flagToggles.forEach(t => { if (t.dataset.flag === 'g') t.checked = true; else t.checked = false; });
       Storage.remove(Storage.KEYS.TEXT);
       Storage.remove(Storage.KEYS.PATTERN);
@@ -1406,7 +1450,6 @@
     if (typeof savedPattern === 'string') {
       dom.regexInput.value = savedPattern;
       state.pattern = savedPattern;
-      lastSavedPattern = savedPattern;
     }
     if (typeof savedFlags === 'string') {
       dom.flagsInput.value = savedFlags;
@@ -1417,6 +1460,9 @@
     }
     if (typeof savedText === 'string') dom.testString.value = savedText;
     if (typeof savedReplace === 'string') dom.replaceInput.value = savedReplace;
+
+    // Avoid re-adding the restored pattern/flags pair to history on first evaluation.
+    lastSavedSignature = JSON.stringify([state.pattern, dom.flagsInput.value]);
 
     // Initial render
     renderCheatsheet();

@@ -8,7 +8,7 @@ Built with pure HTML, CSS & JavaScript — zero dependencies, zero backend, zero
 
 [**Live Demo**](#) · [**Report Bug**](../../issues) · [**Request Feature**](../../issues)
 
-![Version](https://img.shields.io/badge/version-1.1.1-667eea?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-1.1.2-667eea?style=for-the-badge)
 ![License](https://img.shields.io/badge/license-MIT-10b981?style=for-the-badge)
 ![No Dependencies](https://img.shields.io/badge/dependencies-zero-f472b6?style=for-the-badge)
 ![Vanilla JS](https://img.shields.io/badge/JS-vanilla-yellow?style=for-the-badge)
@@ -34,7 +34,7 @@ Built with pure HTML, CSS & JavaScript — zero dependencies, zero backend, zero
 
 ### 🛠️ Developer Tools
 - 🔍 **Replace tool** with `$1`, `$&`, `$$`, `` $` ``, `$'` support — preview, first, all, apply
-- ✂️ **Split tool** with visual segment display
+- ✂️ **Split tool** with visual segment display (first 500 rows rendered for responsiveness)
 - 💡 **Regex Explainer** — converts any pattern to plain English
 - 📚 **20+ ready-to-use patterns** — Email, IPv4, IPv6, UUID, URL, Credit Card & more
 - 📖 **Searchable cheatsheet** with hover tooltips for every token
@@ -137,13 +137,13 @@ The project keeps zero runtime dependencies. With Node.js 18 or later installed,
 npm test
 ```
 
-The regression suite covers capture offsets, named and unmatched groups, zero-width and Unicode behavior, flag validation, partial-result warnings, worker timeout termination, HTML escaping, persistence recovery, replacement, and split behavior. GitHub Actions runs the suite on pushes and pull requests. See the [regression checklist](./docs/REGRESSION_CHECKLIST.md) for the full scenario list.
+The regression suite covers capture offsets, named and unmatched groups, zero-width and Unicode behavior, flag validation, partial-result warnings, worker timeout termination, HTML escaping, persistence recovery, replacement-limit handling, and split behavior. GitHub Actions runs the suite on pushes and pull requests. See the [regression checklist](./docs/REGRESSION_CHECKLIST.md) for the full scenario list.
 
 ### Safety limits
 - Pattern: 10,000 characters maximum
 - Test text: 5,000,000 characters maximum
 - Highlighted preview: 250,000 characters maximum (full matching remains in the worker)
-- Matches and split segments: 50,000 each
+- Matches and split segments: 50,000 each; first 500 split rows are rendered
 - Replacement input: 10,000 characters maximum
 - Worker evaluation timeout: 2.5 seconds for UI operations
 

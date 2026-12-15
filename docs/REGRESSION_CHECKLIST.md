@@ -25,5 +25,7 @@ Run `npm test` with Node.js 18 or later. GitHub Actions runs the same suite on p
 - [x] Empty patterns still validate duplicate and incompatible flags.
 - [x] Split output at exactly the configured cap is not incorrectly marked as truncated.
 - [x] Large highlighted previews are bounded and user-controlled HTML remains escaped.
+- [x] Replacement-preview safety limits do not discard valid partial match and split results.
+- [x] Replacement-output size failures are isolated from the main matching result.
 
 These additional assertions complement the ten original checklist scenarios.

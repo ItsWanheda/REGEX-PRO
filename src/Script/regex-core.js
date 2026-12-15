@@ -265,11 +265,21 @@
     if (!compiled.regex) return { matches: [], truncated: false, replaceResult: text, segments: [text], segmentsTruncated: false };
     if (data.op === 'replace') return { replaceResult: replace(compiled.regex, text, data.replacement == null ? '' : data.replacement, data.all !== false) };
     const found = findAll(compiled.regex, text, data.maxMatches);
-    const replaceResult = replace(compiled.regex, text, data.replacement == null ? '' : data.replacement, true);
+    let replaceResult = null;
+    let replaceError = null;
+    if (found.truncated) {
+      replaceError = 'Replacement preview is unavailable because the match limit (' + MAX_MATCHES.toLocaleString() + ') was reached.';
+    } else {
+      try {
+        replaceResult = replace(compiled.regex, text, data.replacement == null ? '' : data.replacement, true);
+      } catch (error) {
+        replaceError = error && error.message ? error.message : 'Replacement preview could not be generated.';
+      }
+    }
     const splitResult = splitSummary(compiled.regex, text, MAX_SEGMENTS);
     return {
-      matches: found.matches, truncated: found.truncated, replaceResult, segments: splitResult.segments,
-      segmentsTruncated: splitResult.truncated
+      matches: found.matches, truncated: found.truncated, replaceResult, replaceError,
+      segments: splitResult.segments, segmentsTruncated: splitResult.truncated
     };
   }
 

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.1.2] - 2026-12-15
+
+### Fixed
+- Keep valid match and split results visible when replacement preview generation reaches a safety limit.
+- Correct the built-in 24-hour time expression and filtered Regex Library selection.
+- Correct negated character-class explanations and distinguish history/favorites by regex flags.
+- Prevent stale replacement actions from overwriting newer input and allow copying an intentionally empty result.
+- Bound split-result DOM rendering to the first 500 rows while retaining the engine's 50,000-segment calculation cap.
+
+### Added
+- Regression coverage for match-limit and replacement-output-limit failures that must not suppress match results.
+
 ## [1.1.1] - 2026-10-22
 
 ### Fixed

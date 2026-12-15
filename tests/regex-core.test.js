@@ -142,3 +142,34 @@ test('large text highlight previews are bounded and safely escaped', () => {
   assert.doesNotMatch(preview.html, /<img/);
   assert.match(preview.html, /&lt;img/);
 });
+
+
+test('match-limit replacement preview failure preserves partial match and split results', () => {
+  const result = RegexCore.run({
+    pattern: 'a',
+    flags: 'g',
+    text: 'a'.repeat(RegexCore.MAX_MATCHES + 1),
+    replacement: ''
+  });
+
+  assert.equal(result.matches.length, RegexCore.MAX_MATCHES);
+  assert.equal(result.truncated, true);
+  assert.equal(result.replaceResult, null);
+  assert.match(result.replaceError, /match limit/i);
+  assert.equal(result.segments.length, RegexCore.MAX_SEGMENTS);
+  assert.equal(result.segmentsTruncated, true);
+});
+
+test('replacement output-size failure does not suppress valid matches', () => {
+  const result = RegexCore.run({
+    pattern: '.',
+    flags: 'g',
+    text: 'a'.repeat(5000),
+    replacement: '$' + String.fromCharCode(96)
+  });
+
+  assert.equal(result.matches.length, 5000);
+  assert.equal(result.truncated, false);
+  assert.equal(result.replaceResult, null);
+  assert.match(result.replaceError, /may exceed/i);
+});
