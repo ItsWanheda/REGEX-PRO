@@ -863,7 +863,7 @@
       (segments.length !== 1 ? ' segments' : ' segment') + (segmentsTruncated ? ' (truncated)' : '');
     const visibleSegments = segments.slice(0, MAX_RENDERED_SPLIT_SEGMENTS);
     const renderNotice = segmentsTruncated
-      ? '<div class="empty-state" style="padding:12px"><p>Split output limited to the first 50,000 segments.</p></div>'
+      ? '<div class="empty-state" style="padding:12px"><p>Split calculation is limited to 50,000 segments; showing the first 500 rows.</p></div>'
       : segments.length > visibleSegments.length
         ? '<div class="empty-state" style="padding:12px"><p>Showing the first ' + formatNumber(visibleSegments.length) +
           ' of ' + formatNumber(segments.length) + ' segments to keep the interface responsive.</p></div>'
