@@ -72,3 +72,11 @@ logs/
 # =====================================================
 # Uncomment if you add a screenshots/ folder you don't want tracked
 # screenshots/*.tmp
+
+# Android / Gradle
+/android/
+/.gradle/
+/local.properties
+/captures/
+*.jks
+*.keystore

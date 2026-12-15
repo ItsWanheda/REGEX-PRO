@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.1.2] - 2026-12-15
 
+### Added
+- Android APK packaging with Capacitor, including an automated GitHub Actions build and installation guide.
+
 ### Fixed
 - Keep valid match and split results visible when replacement preview generation reaches a safety limit.
 - Correct the built-in 24-hour time expression and filtered Regex Library selection.

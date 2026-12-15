@@ -1,0 +1,9 @@
+{
+  "appId": "com.itswanheda.regexpro",
+  "appName": "Regex Pro",
+  "webDir": "src",
+  "backgroundColor": "#0b1020",
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -78,6 +78,20 @@ npx serve .
 php -S localhost:8000
 ```
 
+## Android app (APK)
+
+Regex Pro can also be installed as an Android app. The Android package uses Capacitor and bundles the existing `src/` application files locally; it does not depend on a hosted website to launch.
+
+- **Android support:** Android 7.0 (API 24) and newer.
+- **App ID:** `com.itswanheda.regexpro`
+- **Offline behavior:** the editor and regex engine are packaged with the APK. Google Fonts may need an internet connection to load; local fallback fonts are used otherwise.
+- **Automatic APK:** each relevant push to `main` builds an installable APK. Open the repository's **Actions → Android APK** workflow, select the successful run, and download its `regex-pro-android-...` artifact. Extract the ZIP and install the APK on the device.
+- **Local Android development:** see [Android app build guide](./docs/ANDROID_APP.md).
+
+The automated build produces a **debug-signed APK for testing and direct sideload installation**. It is not a Play Store release; publishing to Google Play requires a separately managed release signing key and a signed Android App Bundle.
+
+---
+
 ## 🎹 Keyboard Shortcuts
 
 | Shortcut | Action |
